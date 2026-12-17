@@ -1,31 +1,28 @@
 services:
   meu_banco:
-    image: postgres
+    image: postgres:18
     volumes:
-      - pgdata:/var/lib/postgresql/
+      - tarefas_pg:/var/lib/postgresql
     environment:
-      POSTGRES_USER: nome_usuario
-      POSTGRES_DB: nome_banco
-      POSTGRES_PASSWORD: senha_banco
+      POSTGRES_USER: tarefas
+      POSTGRES_DB: tarefas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nome_usuario", "-d", "nome_banco"]
+      test: ["CMD", "pg_isready", "-U", "tarefas"]
       interval: 2s
       retries: 15
 
   minha_api:
-    image: minha_api
     build: .
     ports:
       - "8000:3000"
     depends_on:
       meu_banco:
         condition: service_healthy
-    env_file:
-      - .env
     environment:
-      DATABASE_URL: postgresql+psycopg://nome_usuario:senha_banco@meu_banco:5432/nome_banco
+      DATABASE_URL: postgresql+psycopg://tarefas:${POSTGRES_PASSWORD}@meu_banco:5432/tarefas
 
 volumes:
-  pgdata:
+  tarefas_pg:
