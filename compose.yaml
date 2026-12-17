@@ -1,0 +1,31 @@
+services:
+  meu_banco:
+    image: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/
+    environment:
+      POSTGRES_USER: nome_usuario
+      POSTGRES_DB: nome_banco
+      POSTGRES_PASSWORD: senha_banco
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nome_usuario", "-d", "nome_banco"]
+      interval: 2s
+      retries: 15
+
+  minha_api:
+    image: minha_api
+    build: .
+    ports:
+      - "8000:3000"
+    depends_on:
+      meu_banco:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nome_usuario:senha_banco@meu_banco:5432/nome_banco
+
+volumes:
+  pgdata:
