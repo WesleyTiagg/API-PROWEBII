@@ -1,6 +1,14 @@
+from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StrictBool,
+    StringConstraints,
+)
 
 
 class Mensagem(BaseModel):
@@ -51,3 +59,29 @@ class Token(BaseModel):
 #     print('Usuário válido')
 # except ValidationError as e:
 #     print(e.errors())
+
+
+Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class TarefaSchema(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    titulo: Texto = Field(examples=['Estudar Python'])
+    descricao: Texto = Field(examples=['Revisar funções e classes'])
+    tags: list[Texto] = Field(
+        default_factory=list, examples=[['python', 'estudos']]
+    )
+
+
+class TarefaAtualizacao(TarefaSchema):
+    concluida: StrictBool = Field(examples=[True])
+    tags: list[Texto] = Field(examples=[['python']])
+
+
+class TarefaPublic(TarefaAtualizacao):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int = Field(examples=[1])
+    data_criacao: datetime = Field(examples=['2026-09-09T08:30:00Z'])
+    data_atualizacao: datetime = Field(examples=['2026-09-09T09:00:00Z'])
