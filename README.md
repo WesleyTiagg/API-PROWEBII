@@ -128,3 +128,45 @@ A suíte precisa de `initdb` e `pg_ctl` no PATH. Execute como usuário comum. O 
 | exemplos/aula/ | Aplicação e testes anteriores da disciplina, fora da suíte de tarefas |
 | pyproject.toml e uv.lock | Dependências e ferramentas |
 | compose.yaml e Dockerfile | Serviços do banco e da API |
+
+## Segunda Atividade — Testes Automatizados com Pytest
+
+A suíte verifica as respostas HTTP e a persistência das tarefas. O TestClient do FastAPI chama a aplicação no próprio processo. Não é preciso iniciar o Uvicorn, o Docker ou o banco de desenvolvimento.
+
+### Preparação e execução no Windows
+
+Use o PowerShell como usuário comum na pasta que contém o arquivo `pyproject.toml`. Instale o UV e inclua a pasta de binários do PostgreSQL no PATH, por exemplo `C:\Program Files\PostgreSQL\18\bin`. A conta precisa de acesso de escrita à pasta temporária e ao cache do Pytest.
+
+```powershell
+Get-Command initdb, pg_ctl
+uv sync --locked
+uv run pytest -v
+uv run pytest --cov=app --cov-report=term-missing
+uv run ruff check
+```
+
+O UV instala as versões do `uv.lock`, incluindo Pytest, pytest-cov, FastAPI, Starlette, AnyIO, httpx2, psycopg e Alembic. Para demonstrar apenas as oito ordenações, execute `uv run pytest -v -k test_ordenar_tarefas`.
+
+### Fixtures e isolamento
+
+Em `tests/conftest.py`, a fixture `banco` cria uma instância temporária com senha aleatória e porta local livre, define DATABASE_URL apenas no processo de testes e aplica as migrations. A fixture `api` importa a aplicação depois dessa configuração e abre o TestClient. Ao final da sessão, o Pytest encerra o banco temporário.
+
+Antes de cada caso, `conexao` limpa a tabela e reinicia os IDs. A fixture `client` depende dessa limpeza. Mantenha a importação da aplicação dentro de `api` e nunca execute a limpeza no banco principal. Não é necessário editar o arquivo `.env`.
+
+Em `tests/test_tarefas.py`, a fixture `lista` cadastra tarefas por HTTP e fixa datas no banco isolado. A fixture `tarefas_para_ordenar` diferencia a sequência de criação da sequência de IDs. Isso permite verificar as datas sem pausas artificiais.
+
+### Cenários e resultados
+
+| Grupo | Verificações |
+|---|---|
+| Criação e consulta | Campos obrigatórios, IDs distintos, situação inicial, datas, tags e busca por ID |
+| Listagem | Banco vazio, uma tarefa e várias tarefas acima do limite padrão |
+| Atualização e exclusão | PUT completo, preservação da criação, mudança da atualização e DELETE sem corpo |
+| Filtros | Situação, tag, título parcial, combinações e ausência de resultados |
+| Ordenação | Quatro campos em duas direções e desempate por ID entre páginas |
+| Validação | Mensagens de recurso inexistente e erros de corpo, parâmetros e período |
+| Paginação e período | Total antes da paginação, página vazia e limites inclusivos em UTC |
+
+Em modo verboso, cada linha identifica o teste e seus parâmetros. `PASSED` indica sucesso, `FAILED` aponta uma verificação que falhou e `ERROR` pode indicar falha na preparação ou encerramento das fixtures. Se o banco não iniciar, confira o PATH e as permissões antes de investigar as rotas.
+
+No relatório de cobertura, `Cover` representa o percentual de instruções executadas e `Missing` indica as linhas não exercitadas. O total de `--cov=app` inclui módulos da aula dentro de `app`, mesmo que a API de tarefas não os importe. Arquivos na raiz, como `schemas.py`, ficam fora dessa medição.
